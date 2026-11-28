@@ -198,3 +198,59 @@ diagnostic system. Predictions are preliminary and require human
 review. The current input checks verify file format, readability,
 RGB mode, image dimensions and file size, but do not reliably
 confirm that the image contains a tomato leaf.
+
+## Lab 07 — Run and verify the service in Docker
+
+Run the Docker commands from the repository root on the Lab 06 Ubuntu VM,
+or on a local machine with Docker. On the VM, use `sudo docker` if your
+account needs it and stop the Lab 06 Uvicorn process if it still owns port 8000.
+
+### Build and test the image
+
+```bash
+docker build -t tomato-disease-detection:lab07 .
+docker run --rm tomato-disease-detection:lab07 python -m unittest discover -s tests -v
+```
+
+### Start the API
+
+```bash
+mkdir -p reports data/plantvillage_sample
+
+docker run -d --rm --name tomato-disease-detection \
+  --user "$(id -u):$(id -g)" \
+  -p 8000:8000 \
+  --mount "type=bind,src=$PWD/reports,dst=/app/reports" \
+  --mount "type=bind,src=$PWD/data/plantvillage_sample,dst=/app/data/plantvillage_sample" \
+  tomato-disease-detection:lab07
+
+docker logs tomato-disease-detection
+```
+
+The host `reports/` directory stores `service_requests.jsonl`. The second
+mount keeps the PlantVillage cache between runs. The first valid upload
+rebuilds the classifier and can take longer while the container downloads
+the training sample from Hugging Face and GitHub. Both mounts must be
+writable by your host user. The service runs with no `.env` file.
+
+### Verify the API and evidence
+
+1. From another computer, open `http://VM_PUBLIC_IP:8000/health` and
+   `http://VM_PUBLIC_IP:8000/docs`. Allow inbound TCP port 8000 from that
+   computer in the VM firewall or cloud security group. For a local check,
+   use `http://127.0.0.1:8000`.
+2. In `/docs`, use **Try it out** on `POST /predict`. Upload
+   [`leaf.JPG`](data/inference_demo_sample/leaf.JPG) with request ID
+   `lab07-valid-001`. Expect HTTP 200 and `prediction_called: true`.
+3. Upload a small text file with request ID `lab07-invalid-001`. Expect
+   HTTP 400, `action: reject_input`, and `prediction_called: false`.
+   Use fresh request IDs if you repeat the demo.
+4. On the Docker host, run `tail -n 2 reports/service_requests.jsonl` and
+   save the output showing both request IDs. Stop the container with
+   `docker stop tomato-disease-detection`, then repeat the same `docker run`
+   command above. Check `/health` from the other computer again and run
+   `tail -n 2 reports/service_requests.jsonl` before sending any new predictions.
+   Both earlier records should still be there. The replacement can report
+   `model_loaded: false` until its first valid upload.
+5. Save the two API responses and the JSONL output for the defense. Stop
+   the container with `docker stop tomato-disease-detection` when finished.

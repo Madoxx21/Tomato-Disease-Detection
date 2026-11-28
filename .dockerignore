@@ -1,0 +1,32 @@
+# Keep only the service, its dependencies, and its tests in the build context.
+# This excludes the root Git directory, data, and reports by default.
+*
+!requirements.txt
+!app.py
+!src/
+!config/
+!tests/
+
+# Also exclude local files that might appear inside the included directories.
+**/.git
+**/.env
+**/.env.*
+**/.venv
+**/venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.aws
+**/.ssh
+**/credentials*.json
+**/secrets*
+**/*.key
+**/*.pem
+**/reports
+**/*.jsonl
+**/*.pt
+**/*.pth
+**/*.onnx
+**/*.pkl
+**/*.pickle
+**/*.joblib
